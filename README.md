@@ -172,6 +172,51 @@ curl -s localhost:8080/api/v1/lists/l11/items -H "Authorization: Bearer $TOKEN" 
 
 **Stara verzija aplikacije.** Greška sa kodom koji klijent ne poznaje ne ruši aplikaciju: Bloc prikaže opštu poruku („Server nije dozvolio ovu akciju…“) i ponovo učita podatke.
 
+## Odluke za KT3
+
+### Koji klijent radi bez mreže: mobilna aplikacija
+
+**Čiji posao staje.** Posao kupca u prodavnici. Signal se gubi baš tamo gde je lista potrebna: u marketima u podrumu tržnog centra, između metalnih polica, u hipermarketu na obodu grada. Bez liste kupac ne zna šta je ostalo da se kupi i koliko, a članovi domaćinstva ne znaju šta je već kupljeno.
+
+**Koliko dugo.** Od nekoliko minuta do oko sat vremena, koliko traje kupovina. Veza se obično vrati na izlazu iz prodavnice ili na parkingu.
+
+**Šta kupac tada mora da vidi i uradi.** Vidi svoje liste i detalj liste: stavke, količine, šta je već kupljeno i poslednje poznate cene korpe po prodavnicama, uz vreme kada su osvežene. Označava proizvode kao kupljene i dodaje proizvod koji je zaboravio (ako ga već ima na listi, količine se sabiraju, kao u KT2).
+
+**Koliko uređaja menja iste podatke.** Deljenu listu menja svaki član domaćinstva sa svog telefona, obično dva do četiri uređaja (u demo podacima `kupac1` i `kupac2` dele liste l1, l5, l7 i l9). Tipičan slučaj: jedan je u prodavnici bez signala i označava kupljeno, drugi je kod kuće i dodaje stavke. Zato sukobi postoje i rešava ih server (stavka 3).
+
+**Zašto ne backoffice.** Administrator radi sa katalogom i cenama za stolom, na stabilnoj mreži, i kada veze nema ništa hitno ne čeka: potvrda cene može da sačeka sat vremena, kupovina ne može. Potvrda cene je i odluka koja mora da se donese nad svežim podacima sa servera. Da je izabran backoffice, lokalna baza i red bi išli u `apps/backoffice` (desktop), a mobilna aplikacija bi ostala samo uz mrežu.
+
+### Šta radi bez mreže, a šta namerno ne
+
+| Ekran ili akcija | Bez mreže | Zašto |
+| --- | --- | --- |
+| Moje liste (pregled) | da, iz lokalne baze | kupac mora da nađe listu u prodavnici |
+| Detalj liste | da, iz lokalne baze | stavke, količine, kupljeno; cene korpe sa vremenom osvežavanja |
+| Označi kao kupljeno | da, ide u red | glavni posao u prodavnici; šalje se kao stanje (`bought: true`), pa je ponovljeno slanje bezbedno |
+| Dodaj proizvod na listu | da, ide u red | zaboravljena stavka; proizvodi se biraju iz lokalnog kataloga |
+| Nova lista | ne | nije potrebna da bi se kupovina završila |
+| Promena stanja liste (npr. završena) | ne | utiče na sve članove; server odlučuje dok svi vide isto stanje |
+| Prijava cene | ne | server proverava ažurnost cene u trenutku prijave; kupac može da je pošalje kasnije |
+| Mapa prodavnica | ne | pločice mape i prodavnice u radijusu dolaze sa mreže |
+
+### Šta se čuva na uređaju
+
+Lokalna baza je SQLite preko paketa `drift`, samo u mobilnoj aplikaciji (Android), u folderu aplikacije koji korisnik ne vidi. U njoj su:
+
+- liste kojima je prijavljeni kupac član, sa stavkama;
+- katalog: proizvodi, prodavnice i potvrđene cene, da bi dodavanje proizvoda i cena korpe radili bez mreže;
+- prijavljeni korisnik (id, ime, uloga), da se aplikacija bez mreže otvori sa prijavom; token ostaje u bezbednom skladištu kao u KT2;
+- vreme poslednjeg uspešnog osvežavanja, da bude tačno i posle gašenja aplikacije;
+- red neposlatih operacija, svaka sa korisnikom koji ju je napravio.
+
+Koliko unapred: ne preuzima se ništa unapred osim onoga što kupac već ima. Osvežava se pri otvaranju, na zahtev („Osveži“) i posle svake uspešne akcije.
+
+### Odjava i istek prijave
+
+- **Odjava.** Brišu se liste, katalog, korisnik i vreme osvežavanja. Neposlate operacije ostaju u bazi, vezane za korisnika koji ih je napravio, i šalju se tek kada se on ponovo prijavi; drugi korisnik ih ne vidi i ne šalju se u njegovo ime.
+- **Odjava bez mreže.** Aplikacija pre odjave kaže koliko izmena nije poslato i da će biti poslate kada se isti nalog ponovo prijavi uz mrežu. Ako nema neposlatih izmena, odjava ide odmah.
+- **Istek prijave.** Podaci ostaju na ekranu (kupac je možda usred kupovine), red staje, a aplikacija traži ponovnu prijavu. Ako se prijavi drugi nalog, podaci prethodnog se brišu kao pri odjavi.
+
 ## Plan po kontrolnim tačkama
 
 ### KT1 (4. 11.) — urađeno
@@ -191,11 +236,11 @@ Zahtevi: 1, 3 (serverski deo).
 - Provera cena: kupac prijavljuje cenu, administrator je potvrđuje; cene iz spoljnog izvora iza porta.
 - Zajednički ugovor, mapiranje i HTTP klijent za oba klijenta; lažni repozitorijumi i dalje rade.
 
-### KT3 (16. 12.) — planirano
+### KT3 (23. 12.) — u toku
 Zahtev: 4.
 
-- Rad bez mreže: lokalno čuvanje, sinhronizacija, odbijanje nedozvoljenih izmena.
-- Mogućnosti uređaja.
+- Rad bez mreže u mobilnoj aplikaciji: lokalna baza (drift), red operacija sa idempotentnim ključem, sukobi na deljenim listama, odbijanje nedozvoljenih izmena.
+- Sopstveni plugin za mogućnost uređaja, u `plugins/`.
 
 ### KT4 (januar) — planirano
 Zahtev: 6.
