@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../widgets/cartmap_title.dart';
 import '../widgets/demo_menu.dart';
 import '../widgets/error_view.dart';
+import '../widgets/freshness_bar.dart';
 import '../widgets/status_chip.dart';
 
 class ListsScreen extends StatelessWidget {
@@ -41,8 +42,26 @@ class ListsScreen extends StatelessWidget {
               onRetry: () =>
                   context.read<ShoppingListsBloc>().add(const ListsRequested()),
             ),
-            ListsEmpty() => const _EmptyView(),
-            ListsLoaded(:final lists) => _ListsView(lists: lists),
+            ListsEmpty(:final refreshedAt, :final refreshFailure) => Column(
+              children: [
+                FreshnessBar(refreshedAt: refreshedAt, failure: refreshFailure),
+                const Expanded(child: _EmptyView()),
+              ],
+            ),
+            ListsLoaded(
+              :final lists,
+              :final refreshedAt,
+              :final refreshFailure,
+            ) =>
+              Column(
+                children: [
+                  FreshnessBar(
+                    refreshedAt: refreshedAt,
+                    failure: refreshFailure,
+                  ),
+                  Expanded(child: _ListsView(lists: lists)),
+                ],
+              ),
           };
         },
       ),
@@ -151,4 +170,4 @@ class _ListCard extends StatelessWidget {
       ),
     );
   }
-}
+}

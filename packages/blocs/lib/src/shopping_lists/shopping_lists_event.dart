@@ -1,4 +1,5 @@
 import 'package:domain/domain.dart';
+import 'package:use_cases/use_cases.dart';
 
 sealed class ShoppingListsEvent {
   const ShoppingListsEvent();
@@ -6,6 +7,12 @@ sealed class ShoppingListsEvent {
 
 final class ListsRequested extends ShoppingListsEvent {
   const ListsRequested();
+}
+
+final class ListsArrived extends ShoppingListsEvent {
+  const ListsArrived(this.snapshot);
+
+  final ListsSnapshot snapshot;
 }
 
 final class ListCreated extends ShoppingListsEvent {

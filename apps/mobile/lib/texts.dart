@@ -50,6 +50,22 @@ String noticeMessage(Notice notice) {
   };
 }
 
+String formatDateAndTime(DateTime time) {
+  final local = time.toLocal();
+  String two(int number) => number.toString().padLeft(2, '0');
+  return '${two(local.day)}.${two(local.month)}. u '
+      '${two(local.hour)}:${two(local.minute)}';
+}
+
+String freshnessMessage(DateTime refreshedAt, Notice? failure) {
+  final time = 'Poslednje osvežavanje: ${formatDateAndTime(refreshedAt)}';
+  return switch (failure) {
+    null => time,
+    Notice.unreachable => 'Server nije dostupan. $time',
+    _ => 'Osvežavanje nije uspelo. $time',
+  };
+}
+
 String signOutMessage(SignOutReason? reason) {
   return switch (reason) {
     SignOutReason.roleNotAllowed =>

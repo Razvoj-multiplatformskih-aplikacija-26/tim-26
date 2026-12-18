@@ -39,6 +39,8 @@ final class AppDependencies {
   final SessionRepository sessions;
   final AddressSearch addresses;
 
+  ShoppingListFeed openListFeed() => OnlineShoppingListFeed(lists);
+
   /// Postoji samo u laznom rezimu, za demo opcije (greska, prazan prikaz).
   final FakeShoppingListRepository? fake;
 }

@@ -24,31 +24,56 @@ final class ListsFailure extends ShoppingListsState {
 }
 
 final class ListsEmpty extends ShoppingListsState {
-  const ListsEmpty(this.catalog, {this.error, this.notice});
+  const ListsEmpty(
+    this.catalog, {
+    required this.refreshedAt,
+    this.refreshFailure,
+    this.error,
+    this.notice,
+  });
 
   final Catalog catalog;
+  final DateTime refreshedAt;
+  final Notice? refreshFailure;
   final DomainError? error;
   final Notice? notice;
 
   @override
-  List<Object?> get props => [catalog, error, notice];
+  List<Object?> get props => [
+    catalog,
+    refreshedAt,
+    refreshFailure,
+    error,
+    notice,
+  ];
 }
 
 final class ListsLoaded extends ShoppingListsState {
   const ListsLoaded({
     required this.lists,
     required this.catalog,
+    required this.refreshedAt,
+    this.refreshFailure,
     this.error,
     this.notice,
   });
 
   final List<ShoppingList> lists;
   final Catalog catalog;
+  final DateTime refreshedAt;
+  final Notice? refreshFailure;
 
   /// Pravilo koje je odbilo akciju, na klijentu ili na serveru.
   final DomainError? error;
   final Notice? notice;
 
   @override
-  List<Object?> get props => [lists, catalog, error, notice];
+  List<Object?> get props => [
+    lists,
+    catalog,
+    refreshedAt,
+    refreshFailure,
+    error,
+    notice,
+  ];
 }
