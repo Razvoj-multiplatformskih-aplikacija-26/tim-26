@@ -109,6 +109,10 @@ flutter run -d chrome --web-port 8081   # pregledač; port mora biti u CORS_ORIG
 
 Telefon na mreži: `flutter run --dart-define=SERVER_URL=http://<IP računara>:8080`. Bez servera, nad lažnim podacima: `--dart-define=CARTMAP_FAKE=true`.
 
+Posle izmene tabela u `apps/mobile/lib/data/local/local_database.dart`, kod za bazu se pravi ponovo iz `apps/mobile`: `dart run build_runner build`.
+
+Provera rada bez mreže: prijaviti se i sačekati da se liste učitaju, pa `docker compose stop server`, ugasiti aplikaciju i otvoriti je ponovo. Liste i prijava su iz lokalne baze, a traka na vrhu kaže kada su podaci poslednji put osveženi.
+
 ### Demo nalozi
 
 Lozinka za sve naloge je `DEMO_PASSWORD` iz `.env` (u `.env.example`: `cartmap-demo`).
@@ -208,6 +212,8 @@ Lokalna baza je SQLite preko paketa `drift`, samo u mobilnoj aplikaciji (Android
 - prijavljeni korisnik (id, ime, uloga), da se aplikacija bez mreže otvori sa prijavom; token ostaje u bezbednom skladištu kao u KT2;
 - vreme poslednjeg uspešnog osvežavanja, da bude tačno i posle gašenja aplikacije;
 - red neposlatih operacija, svaka sa korisnikom koji ju je napravio.
+
+Liste, katalog i korisnik se čuvaju kao JSON iz ugovora (`api_contract`), jedna lista po redu, uz vreme osvežavanja. Odbačeno: posebna tabela za svaki tip (stavke, proizvodi, cene), jer aplikacija ne pretražuje lokalnu bazu po tim poljima, a svaka promena ugovora bi tražila migraciju na telefonu. Ekrani čitaju samo tok iz baze (`LocalFirstShoppingLists` iza porta `ShoppingListFeed`), a server puni bazu.
 
 Koliko unapred: ne preuzima se ništa unapred osim onoga što kupac već ima. Osvežava se pri otvaranju, na zahtev („Osveži“) i posle svake uspešne akcije.
 

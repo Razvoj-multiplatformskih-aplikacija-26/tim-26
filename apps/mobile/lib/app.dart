@@ -84,7 +84,7 @@ class _SignedInAppState extends State<_SignedInApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final GoRouter _router = createRouter();
   late final ShoppingListsBloc _lists = ShoppingListsBloc(
-    feed: widget.dependencies.openListFeed(),
+    feed: widget.dependencies.openListFeed(widget.user.id),
     repository: widget.dependencies.lists,
     currentUser: widget.user.id,
   )..add(const ListsRequested());
