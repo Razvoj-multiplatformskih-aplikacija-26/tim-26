@@ -1,5 +1,6 @@
 import 'package:domain/domain.dart';
 import 'package:equatable/equatable.dart';
+import 'package:use_cases/use_cases.dart';
 
 import '../notice.dart';
 
@@ -28,6 +29,8 @@ final class ListsEmpty extends ShoppingListsState {
     this.catalog, {
     required this.refreshedAt,
     this.refreshFailure,
+    this.pending = const [],
+    this.rejections = const [],
     this.error,
     this.notice,
   });
@@ -35,6 +38,8 @@ final class ListsEmpty extends ShoppingListsState {
   final Catalog catalog;
   final DateTime refreshedAt;
   final Notice? refreshFailure;
+  final List<ListOperation> pending;
+  final List<RejectedOperation> rejections;
   final DomainError? error;
   final Notice? notice;
 
@@ -43,6 +48,8 @@ final class ListsEmpty extends ShoppingListsState {
     catalog,
     refreshedAt,
     refreshFailure,
+    pending,
+    rejections,
     error,
     notice,
   ];
@@ -54,6 +61,8 @@ final class ListsLoaded extends ShoppingListsState {
     required this.catalog,
     required this.refreshedAt,
     this.refreshFailure,
+    this.pending = const [],
+    this.rejections = const [],
     this.error,
     this.notice,
   });
@@ -62,6 +71,8 @@ final class ListsLoaded extends ShoppingListsState {
   final Catalog catalog;
   final DateTime refreshedAt;
   final Notice? refreshFailure;
+  final List<ListOperation> pending;
+  final List<RejectedOperation> rejections;
 
   /// Pravilo koje je odbilo akciju, na klijentu ili na serveru.
   final DomainError? error;
@@ -73,6 +84,8 @@ final class ListsLoaded extends ShoppingListsState {
     catalog,
     refreshedAt,
     refreshFailure,
+    pending,
+    rejections,
     error,
     notice,
   ];

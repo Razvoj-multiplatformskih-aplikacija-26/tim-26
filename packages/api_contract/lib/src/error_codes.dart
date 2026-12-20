@@ -26,4 +26,6 @@ abstract final class ErrorCodes {
   static const invalidCredentials = 'invalid-credentials';
   static const sessionExpired = 'session-expired';
   static const signInRequired = 'sign-in-required';
+
+  static const idempotencyKeyReused = 'idempotency-key-reused';
 }

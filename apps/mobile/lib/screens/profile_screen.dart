@@ -5,11 +5,41 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../location_actions.dart';
 import '../map_filter.dart';
+import '../texts.dart';
 import '../widgets/cartmap_title.dart';
 import '../widgets/radius_toggle.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _signOut(BuildContext context) async {
+    final session = context.read<SessionBloc>();
+    final waiting = switch (context.read<ShoppingListsBloc>().state) {
+      ListsLoaded(:final pending) => pending.length,
+      _ => 0,
+    };
+    if (waiting > 0) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog.adaptive(
+          title: const Text('Odjaviti se pre slanja izmena?'),
+          content: Text(signOutWarning(waiting)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Odustani'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Odjavi se'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    session.add(const SessionLogOutRequested());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +76,7 @@ class ProfileScreen extends StatelessWidget {
                   IconButton(
                     tooltip: 'Odjavi se',
                     icon: const Icon(Icons.logout),
-                    onPressed: () => context.read<SessionBloc>().add(
-                      const SessionLogOutRequested(),
-                    ),
+                    onPressed: () => _signOut(context),
                   ),
                 ],
               ),

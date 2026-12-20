@@ -5,7 +5,8 @@ import 'package:domain/domain.dart';
 import 'shopping_list_feed.dart';
 import 'shopping_list_repository.dart';
 
-final class OnlineShoppingListFeed implements ShoppingListFeed {
+final class OnlineShoppingListFeed
+    implements ShoppingListFeed, ShoppingListRepository {
   OnlineShoppingListFeed(this._repository);
 
   final ShoppingListRepository _repository;
@@ -21,8 +22,8 @@ final class OnlineShoppingListFeed implements ShoppingListFeed {
 
   @override
   Future<void> refresh() async {
-    final lists = await _repository.getLists();
-    final catalog = await _repository.getCatalog();
+    final lists = await getLists();
+    final catalog = await getCatalog();
     _publish(
       ListsSnapshot(
         lists: lists,
@@ -33,27 +34,75 @@ final class OnlineShoppingListFeed implements ShoppingListFeed {
   }
 
   @override
-  Future<void> save(ShoppingList list) async {
-    final latest = _latest;
-    if (latest == null) return;
+  Future<void> acknowledge(String operationKey) async {}
 
-    final lists = [...latest.lists];
-    final index = lists.indexWhere((candidate) => candidate.id == list.id);
-    if (index == -1) {
-      lists.add(list);
-    } else {
-      lists[index] = list;
+  @override
+  Future<void> close() => _changes.close();
+
+  @override
+  Future<List<ShoppingList>> getLists() => _repository.getLists();
+
+  @override
+  Future<Catalog> getCatalog() => _repository.getCatalog();
+
+  @override
+  Future<Result<ShoppingList>> newList(String name) async =>
+      _keep(await _repository.newList(name));
+
+  @override
+  Future<Result<ShoppingList>> moveTo(
+    ShoppingListId listId,
+    ShoppingListStatus status,
+  ) async => _keep(await _repository.moveTo(listId, status));
+
+  @override
+  Future<Result<ShoppingList>> addProduct(
+    ShoppingListId listId,
+    ProductId productId,
+    int quantity,
+  ) async => _keep(await _repository.addProduct(listId, productId, quantity));
+
+  @override
+  Future<Result<ShoppingList>> markBought(
+    ShoppingListId listId,
+    ProductId productId,
+    bool bought,
+  ) async => _keep(await _repository.markBought(listId, productId, bought));
+
+  @override
+  Future<Result<PriceEntry>> sendPriceReport({
+    required ProductId productId,
+    required StoreId storeId,
+    required int price,
+  }) => _repository.sendPriceReport(
+    productId: productId,
+    storeId: storeId,
+    price: price,
+  );
+
+  Result<ShoppingList> _keep(Result<ShoppingList> result) {
+    final latest = _latest;
+    if (result case Success(value: final list) when latest != null) {
+      final lists = [...latest.lists];
+      final index = lists.indexWhere((candidate) => candidate.id == list.id);
+      if (index == -1) {
+        lists.add(list);
+      } else {
+        lists[index] = list;
+      }
+      _publish(
+        ListsSnapshot(
+          lists: lists,
+          catalog: latest.catalog,
+          refreshedAt: latest.refreshedAt,
+        ),
+      );
     }
-    _publish(
-      ListsSnapshot(
-        lists: lists,
-        catalog: latest.catalog,
-        refreshedAt: latest.refreshedAt,
-      ),
-    );
+    return result;
   }
 
   void _publish(ListsSnapshot snapshot) {
+    if (_changes.isClosed) return;
     _latest = snapshot;
     _changes.add(snapshot);
   }

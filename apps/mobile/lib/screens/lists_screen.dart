@@ -8,6 +8,7 @@ import '../widgets/cartmap_title.dart';
 import '../widgets/demo_menu.dart';
 import '../widgets/error_view.dart';
 import '../widgets/freshness_bar.dart';
+import '../widgets/rejected_operations.dart';
 import '../widgets/status_chip.dart';
 
 class ListsScreen extends StatelessWidget {
@@ -42,22 +43,43 @@ class ListsScreen extends StatelessWidget {
               onRetry: () =>
                   context.read<ShoppingListsBloc>().add(const ListsRequested()),
             ),
-            ListsEmpty(:final refreshedAt, :final refreshFailure) => Column(
-              children: [
-                FreshnessBar(refreshedAt: refreshedAt, failure: refreshFailure),
-                const Expanded(child: _EmptyView()),
-              ],
-            ),
-            ListsLoaded(
-              :final lists,
+            ListsEmpty(
+              :final catalog,
               :final refreshedAt,
               :final refreshFailure,
+              :final rejections,
             ) =>
               Column(
                 children: [
                   FreshnessBar(
                     refreshedAt: refreshedAt,
                     failure: refreshFailure,
+                  ),
+                  RejectedOperations(
+                    rejections: rejections,
+                    lists: const [],
+                    catalog: catalog,
+                  ),
+                  const Expanded(child: _EmptyView()),
+                ],
+              ),
+            ListsLoaded(
+              :final lists,
+              :final catalog,
+              :final refreshedAt,
+              :final refreshFailure,
+              :final rejections,
+            ) =>
+              Column(
+                children: [
+                  FreshnessBar(
+                    refreshedAt: refreshedAt,
+                    failure: refreshFailure,
+                  ),
+                  RejectedOperations(
+                    rejections: rejections,
+                    lists: lists,
+                    catalog: catalog,
                   ),
                   Expanded(child: _ListsView(lists: lists)),
                 ],
@@ -170,4 +192,4 @@ class _ListCard extends StatelessWidget {
       ),
     );
   }
-}
+}

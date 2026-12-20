@@ -204,6 +204,42 @@ final class CartMapStore {
     }
   }
 
+  Future<String?> operationOf(UserId user, String key) async {
+    final rows = await _database.execute(
+      Sql.named(
+        'SELECT operation FROM idempotency_keys '
+        'WHERE user_id = @user AND key = @key',
+      ),
+      parameters: {'user': user.value, 'key': key},
+    );
+    return rows.isEmpty ? null : rows.single[0]! as String;
+  }
+
+  Future<void> saveOperation(
+    UserId user,
+    String key,
+    String operation, {
+    required DateTime now,
+    Duration keepFor = const Duration(days: 7),
+  }) async {
+    await _database.execute(
+      Sql.named('DELETE FROM idempotency_keys WHERE created_at < @before'),
+      parameters: {'before': now.subtract(keepFor)},
+    );
+    await _database.execute(
+      Sql.named('''
+        INSERT INTO idempotency_keys (user_id, key, operation, created_at)
+        VALUES (@user, @key, @operation, @now)
+      '''),
+      parameters: {
+        'user': user.value,
+        'key': key,
+        'operation': operation,
+        'now': now,
+      },
+    );
+  }
+
   Future<ShoppingList> _withMembersAndItems(ResultRow row) async {
     final id = row[0]! as String;
     final members = await _database.execute(

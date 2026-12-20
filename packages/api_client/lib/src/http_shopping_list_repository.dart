@@ -5,7 +5,8 @@ import 'package:use_cases/use_cases.dart';
 
 import 'api_client.dart';
 
-final class HttpShoppingListRepository implements ShoppingListRepository {
+final class HttpShoppingListRepository
+    implements ShoppingListRepository, ListOperationSender {
   const HttpShoppingListRepository(this._api);
 
   final ApiClient _api;
@@ -13,7 +14,10 @@ final class HttpShoppingListRepository implements ShoppingListRepository {
   @override
   Future<List<ShoppingList>> getLists() async {
     final answer = await _api.get(ApiPaths.lists);
-    return accepted(answer, (json) => [for (final item in objects(json)) _list(item)]);
+    return accepted(
+      answer,
+      (json) => [for (final item in objects(json)) _list(item)],
+    );
   }
 
   @override
@@ -45,26 +49,24 @@ final class HttpShoppingListRepository implements ShoppingListRepository {
     ShoppingListId listId,
     ProductId productId,
     int quantity,
-  ) async {
-    final answer = await _api.post(
-      ApiPaths.listItems(listId.value),
-      body: NewItemDto(productId: productId.value, quantity: quantity).toJson(),
-    );
-    return resultOf(answer, _list);
-  }
+  ) => _change(
+    AddProduct(listId: listId, productId: productId, quantity: quantity),
+  );
 
   @override
   Future<Result<ShoppingList>> markBought(
     ShoppingListId listId,
     ProductId productId,
     bool bought,
-  ) async {
-    final answer = await _api.post(
-      ApiPaths.itemBought(listId.value, productId.value),
-      body: BoughtDto(bought: bought).toJson(),
-    );
-    return resultOf(answer, _list);
-  }
+  ) =>
+      _change(MarkBought(listId: listId, productId: productId, bought: bought));
+
+  @override
+  Future<Result<ShoppingList>> send(
+    ListOperation operation, {
+    required String idempotencyKey,
+  }) =>
+      _change(operation, headers: {ApiHeaders.idempotencyKey: idempotencyKey});
 
   @override
   Future<Result<PriceEntry>> sendPriceReport({
@@ -80,8 +82,34 @@ final class HttpShoppingListRepository implements ShoppingListRepository {
         priceRsd: price,
       ).toJson(),
     );
-    return resultOf(answer, (json) => PriceDto.fromJson(object(json)).toDomain());
+    return resultOf(
+      answer,
+      (json) => PriceDto.fromJson(object(json)).toDomain(),
+    );
   }
 
-  ShoppingList _list(Object? json) => ShoppingListDto.fromJson(object(json)).toDomain();
+  Future<Result<ShoppingList>> _change(
+    ListOperation operation, {
+    Map<String, String> headers = const {},
+  }) async {
+    final answer = await switch (operation) {
+      AddProduct(:final listId, :final productId, :final quantity) => _api.post(
+        ApiPaths.listItems(listId.value),
+        body: NewItemDto(
+          productId: productId.value,
+          quantity: quantity,
+        ).toJson(),
+        headers: headers,
+      ),
+      MarkBought(:final listId, :final productId, :final bought) => _api.post(
+        ApiPaths.itemBought(listId.value, productId.value),
+        body: BoughtDto(bought: bought).toJson(),
+        headers: headers,
+      ),
+    };
+    return resultOf(answer, _list);
+  }
+
+  ShoppingList _list(Object? json) =>
+      ShoppingListDto.fromJson(object(json)).toDomain();
 }

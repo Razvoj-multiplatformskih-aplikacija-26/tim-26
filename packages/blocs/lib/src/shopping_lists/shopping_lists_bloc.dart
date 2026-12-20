@@ -20,6 +20,9 @@ class ShoppingListsBloc extends Bloc<ShoppingListsEvent, ShoppingListsState> {
   }) : super(const ListsLoading()) {
     on<ListsRequested>(_onListsRequested);
     on<ListsArrived>(_onListsArrived);
+    on<RejectionAcknowledged>(
+      (event, emit) => feed.acknowledge(event.operationKey),
+    );
     on<ListCreated>(_onListCreated);
     on<ListStatusChanged>(_onListStatusChanged);
     on<ItemAdded>(_onItemAdded);
@@ -46,15 +49,21 @@ class ShoppingListsBloc extends Bloc<ShoppingListsEvent, ShoppingListsState> {
   void _onListsArrived(ListsArrived event, Emitter<ShoppingListsState> emit) {
     final current = state;
     final snapshot = event.snapshot;
+    final shown = _currentData();
+    final refreshed =
+        shown != null && snapshot.refreshedAt.isAfter(shown.refreshedAt);
     _show(
       emit,
       _Data(
         lists: snapshot.lists,
         catalog: snapshot.catalog,
         refreshedAt: snapshot.refreshedAt,
-        refreshFailure: current is ListsFailure
-            ? current.notice
-            : _currentData()?.refreshFailure,
+        refreshFailure: switch (current) {
+          ListsFailure(:final notice) => notice,
+          _ => refreshed ? null : shown?.refreshFailure,
+        },
+        pending: snapshot.pending,
+        rejections: snapshot.rejections,
       ),
     );
   }
@@ -195,8 +204,7 @@ class ShoppingListsBloc extends Bloc<ShoppingListsEvent, ShoppingListsState> {
   ) async {
     try {
       switch (await send()) {
-        case Success(:final value):
-          await feed.save(value);
+        case Success():
           if (_currentData()?.refreshFailure != null) await _refresh(emit);
         case Failure(:final error):
           _announce(emit, error: error);
@@ -260,23 +268,31 @@ class ShoppingListsBloc extends Bloc<ShoppingListsEvent, ShoppingListsState> {
       :final catalog,
       :final refreshedAt,
       :final refreshFailure,
+      :final pending,
+      :final rejections,
     ) =>
       _Data(
         lists: lists,
         catalog: catalog,
         refreshedAt: refreshedAt,
         refreshFailure: refreshFailure,
+        pending: pending,
+        rejections: rejections,
       ),
     ListsEmpty(
       :final catalog,
       :final refreshedAt,
       :final refreshFailure,
+      :final pending,
+      :final rejections,
     ) =>
       _Data(
         lists: const [],
         catalog: catalog,
         refreshedAt: refreshedAt,
         refreshFailure: refreshFailure,
+        pending: pending,
+        rejections: rejections,
       ),
     ListsLoading() || ListsFailure() => null,
   };
@@ -294,18 +310,24 @@ class _Data {
     required this.catalog,
     required this.refreshedAt,
     this.refreshFailure,
+    this.pending = const [],
+    this.rejections = const [],
   });
 
   final List<ShoppingList> lists;
   final Catalog catalog;
   final DateTime refreshedAt;
   final Notice? refreshFailure;
+  final List<ListOperation> pending;
+  final List<RejectedOperation> rejections;
 
   _Data withRefreshFailure(Notice? failure) => _Data(
     lists: lists,
     catalog: catalog,
     refreshedAt: refreshedAt,
     refreshFailure: failure,
+    pending: pending,
+    rejections: rejections,
   );
 
   ShoppingListsState toState({DomainError? error, Notice? notice}) {
@@ -314,6 +336,8 @@ class _Data {
         catalog,
         refreshedAt: refreshedAt,
         refreshFailure: refreshFailure,
+        pending: pending,
+        rejections: rejections,
         error: error,
         notice: notice,
       );
@@ -323,6 +347,8 @@ class _Data {
       catalog: catalog,
       refreshedAt: refreshedAt,
       refreshFailure: refreshFailure,
+      pending: pending,
+      rejections: rejections,
       error: error,
       notice: notice,
     );

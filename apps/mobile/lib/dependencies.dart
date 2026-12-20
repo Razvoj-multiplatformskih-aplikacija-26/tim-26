@@ -17,6 +17,7 @@ final class AppDependencies {
     required this.sessions,
     required this.addresses,
     this.database,
+    this.sender,
     this.fake,
   });
 
@@ -33,8 +34,10 @@ final class AppDependencies {
         ),
       ),
     );
+    final lists = HttpShoppingListRepository(api);
     return AppDependencies(
-      lists: HttpShoppingListRepository(api),
+      lists: lists,
+      sender: lists,
       sessions: LocalFirstSessions(
         remote: HttpSessionRepository(api),
         database: database,
@@ -58,15 +61,23 @@ final class AppDependencies {
   final SessionRepository sessions;
   final AddressSearch addresses;
   final LocalDatabase? database;
+  final ListOperationSender? sender;
 
-  ShoppingListFeed openListFeed(UserId user) => switch (database) {
-    final database? => LocalFirstShoppingLists(
-      repository: lists,
-      database: database,
-      user: user,
-    ),
-    null => OnlineShoppingListFeed(lists),
-  };
+  ({ShoppingListFeed feed, ShoppingListRepository repository}) openLists(
+    UserId user,
+  ) {
+    if ((database, sender) case (final database?, final sender?)) {
+      final local = LocalFirstShoppingLists(
+        repository: lists,
+        sender: sender,
+        database: database,
+        user: user,
+      );
+      return (feed: local, repository: local);
+    }
+    final online = OnlineShoppingListFeed(lists);
+    return (feed: online, repository: online);
+  }
 
   /// Postoji samo u laznom rezimu, za demo opcije (greska, prazan prikaz).
   final FakeShoppingListRepository? fake;

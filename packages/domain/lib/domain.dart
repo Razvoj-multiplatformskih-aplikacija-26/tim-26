@@ -4,6 +4,7 @@ export 'src/errors.dart';
 export 'src/geo.dart';
 export 'src/ids.dart';
 export 'src/list_name.dart';
+export 'src/list_operation.dart';
 export 'src/list_rules.dart';
 export 'src/price_rules.dart';
 export 'src/price_value.dart';

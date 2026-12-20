@@ -83,9 +83,10 @@ class _SignedInApp extends StatefulWidget {
 class _SignedInAppState extends State<_SignedInApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   late final GoRouter _router = createRouter();
+  late final _source = widget.dependencies.openLists(widget.user.id);
   late final ShoppingListsBloc _lists = ShoppingListsBloc(
-    feed: widget.dependencies.openListFeed(widget.user.id),
-    repository: widget.dependencies.lists,
+    feed: _source.feed,
+    repository: _source.repository,
     currentUser: widget.user.id,
   )..add(const ListsRequested());
 
@@ -93,6 +94,7 @@ class _SignedInAppState extends State<_SignedInApp> {
   void dispose() {
     _router.dispose();
     _lists.close();
+    _source.feed.close();
     super.dispose();
   }
 

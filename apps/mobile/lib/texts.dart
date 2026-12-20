@@ -1,5 +1,6 @@
 import 'package:blocs/blocs.dart';
 import 'package:domain/domain.dart';
+import 'package:use_cases/use_cases.dart';
 
 String statusLabel(ShoppingListStatus status) {
   return switch (status) {
@@ -65,6 +66,40 @@ String freshnessMessage(DateTime refreshedAt, Notice? failure) {
     _ => 'Osvežavanje nije uspelo. $time',
   };
 }
+
+String rejectionMessage(
+  RejectedOperation rejection,
+  List<ShoppingList> lists,
+  Catalog catalog,
+) {
+  final operation = rejection.operation;
+  final product =
+      catalog.products
+          .where((candidate) => candidate.id == operation.productId)
+          .firstOrNull
+          ?.name ??
+      'proizvod';
+  final list = lists
+      .where((candidate) => candidate.id == operation.listId)
+      .firstOrNull
+      ?.name;
+  final change = switch (operation) {
+    AddProduct(:final quantity) => 'dodato: $product, $quantity kom',
+    MarkBought(bought: true) => 'kupljeno: $product',
+    MarkBought(bought: false) => 'nije kupljeno: $product',
+  };
+  final where = list == null ? '' : ' na listi „$list“';
+  final reason = switch (rejection.reason) {
+    final error? => errorMessage(error),
+    null => 'Razlog nije poznat ovoj verziji aplikacije.',
+  };
+  return 'Server nije prihvatio izmenu ($change)$where. $reason '
+      'Prikazano je stanje sa servera.';
+}
+
+String signOutWarning(int waiting) =>
+    'Neposlate izmene: $waiting. Ostaju na ovom telefonu i šalju se kada se '
+    'ponovo prijavite istim nalogom, uz mrežu.';
 
 String signOutMessage(SignOutReason? reason) {
   return switch (reason) {

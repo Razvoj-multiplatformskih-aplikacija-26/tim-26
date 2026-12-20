@@ -35,6 +35,10 @@ abstract final class ApiPaging {
   static const maxLimit = 200;
 }
 
+abstract final class ApiHeaders {
+  static const idempotencyKey = 'Idempotency-Key';
+}
+
 abstract final class ApiCookies {
   static const session = 'cartmap_session';
 }

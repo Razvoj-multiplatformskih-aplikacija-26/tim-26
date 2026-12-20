@@ -90,6 +90,12 @@ const serverError = ProblemDto(
   title: 'Server error',
 );
 
+const idempotencyKeyReused = ProblemDto(
+  status: 422,
+  code: ErrorCodes.idempotencyKeyReused,
+  title: 'Idempotency-Key was used for another change',
+);
+
 const externalServiceUnavailable = ProblemDto(
   status: 503,
   code: ErrorCodes.externalServiceUnavailable,

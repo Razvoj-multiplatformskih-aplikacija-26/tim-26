@@ -113,6 +113,8 @@ Posle izmene tabela u `apps/mobile/lib/data/local/local_database.dart`, kod za b
 
 Provera rada bez mreže: prijaviti se i sačekati da se liste učitaju, pa `docker compose stop server`, ugasiti aplikaciju i otvoriti je ponovo. Liste i prijava su iz lokalne baze, a traka na vrhu kaže kada su podaci poslednji put osveženi.
 
+Provera reda: dok server stoji, na listi `l7` (Pekara i mlečni) označiti proizvod kao kupljen i dodati novi. Stavke pišu „čeka slanje“. Posle `docker compose start server` aplikacija ih sama pošalje (najviše oko 15 sekundi).
+
 ### Demo nalozi
 
 Lozinka za sve naloge je `DEMO_PASSWORD` iz `.env` (u `.env.example`: `cartmap-demo`).
@@ -142,6 +144,10 @@ TOKEN=$(curl -s localhost:8080/api/v1/sessions -H 'Content-Type: application/jso
 # pravilo iz domena: količina van granica -> 422 quantity-out-of-range, min 1, max 99
 curl -s localhost:8080/api/v1/lists/l2/items -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"productId":"mleko","quantity":150}'
+
+# ista izmena poslata dva puta sa istim ključem -> količina se poveća samo jednom
+for i in 1 2; do curl -s localhost:8080/api/v1/lists/l2/items -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: proba-1' -d '{"productId":"mleko","quantity":2}'; done
 
 # akcija backoffice-a od kupca -> 403 not-allowed
 curl -s localhost:8080/api/v1/prices/price-0/status -H "Authorization: Bearer $TOKEN" \
@@ -216,6 +222,28 @@ Lokalna baza je SQLite preko paketa `drift`, samo u mobilnoj aplikaciji (Android
 Liste, katalog i korisnik se čuvaju kao JSON iz ugovora (`api_contract`), jedna lista po redu, uz vreme osvežavanja. Odbačeno: posebna tabela za svaki tip (stavke, proizvodi, cene), jer aplikacija ne pretražuje lokalnu bazu po tim poljima, a svaka promena ugovora bi tražila migraciju na telefonu. Ekrani čitaju samo tok iz baze (`LocalFirstShoppingLists` iza porta `ShoppingListFeed`), a server puni bazu.
 
 Koliko unapred: ne preuzima se ništa unapred osim onoga što kupac već ima. Osvežava se pri otvaranju, na zahtev („Osveži“) i posle svake uspešne akcije.
+
+### Red neposlatih izmena
+
+**Šta ide u red.** Označavanje kupljenog i dodavanje proizvoda, uvek, i kada mreža postoji. Domen prvo proveri pravilo nad lokalnim stanjem, izmena se upiše u tabelu `outbox` i odmah vidi na ekranu, pa se šalje u pozadini redom kojim je nastala. Dok ne stigne potvrda, stavka piše „čeka slanje“.
+
+**Šta se prikazuje.** Lokalna baza čuva poslednje stanje sa servera i red odvojeno, a ekran dobija stanje sa servera na koje su primenjene izmene iz reda (`applyOperation` u domenu). Zato se tuđa izmena i neposlata izmena vide zajedno, a odbijena izmena nestane čim izađe iz reda. Odbačeno: upisivati izmenu pravo u sačuvanu listu, jer bi sledeće osvežavanje pregazilo neposlato a odbijena izmena bi morala ručno da se vraća.
+
+**Kada se šalje.** Odmah posle izmene, pri otvaranju, na „Osveži“ i na svakih 15 sekundi dok u redu nešto čeka. Promena stanja liste prvo isprazni red, da server ne bi dobio „završena“ pre poslednjeg „kupljeno“.
+
+**Ponovljeno slanje.** Ako se odgovor izgubi, aplikacija ne zna da li je izmena primenjena, pa je šalje ponovo. Svaka izmena nosi ključ u zaglavlju `Idempotency-Key`. Server ključ upisuje u istoj transakciji u kojoj menja listu; kada isti ključ stigne ponovo, izmenu ne primenjuje, nego vraća trenutno stanje liste. Bez toga bi se količina sabrala dva puta. Isti ključ za drugu izmenu daje `422 idempotency-key-reused`. Ključevi se čuvaju 7 dana. Odbačeno: ključ u posebnoj transakciji, jer bi pad servera između dve transakcije ostavio primenjenu izmenu bez ključa.
+
+**Sukobi na deljenoj listi.** Odlučuje server, po istim pravilima kao u KT2:
+
+| Dok je kupac bio bez mreže | Šta se desi |
+| --- | --- |
+| drugi član dodao isti proizvod | količine se saberu |
+| zbir bi prešao 99 | izmena se odbija (`item-total-too-large`) |
+| oba člana označila isti proizvod kao kupljen | isti rezultat, nema sukoba |
+| jedan označio, a drugi skinuo oznaku | važi izmena koja je na server stigla poslednja |
+| drugi član završio listu | izmena se odbija (`list-completed`, `list-not-in-shopping`) |
+
+**Odbijena izmena.** Kupac vidi traku sa izmenom, listom i razlogom, i stanje sa servera. Traka ostaje i posle gašenja aplikacije, dok kupac ne klikne „U redu“. Odbijena izmena ne zaustavlja ostale u redu.
 
 ### Odjava i istek prijave
 

@@ -3,9 +3,11 @@ import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:use_cases/use_cases.dart';
 
 import '../map_filter.dart';
 import '../widgets/radius_toggle.dart';
+import '../widgets/rejected_operations.dart';
 import '../widgets/status_chip.dart';
 
 class ListDetailScreen extends StatelessWidget {
@@ -20,7 +22,19 @@ class ListDetailScreen extends StatelessWidget {
         if (state is ListsLoaded) {
           for (final list in state.lists) {
             if (list.id == listId) {
-              return _DetailView(list: list, catalog: state.catalog);
+              return _DetailView(
+                list: list,
+                lists: state.lists,
+                catalog: state.catalog,
+                waiting: {
+                  for (final operation in state.pending)
+                    if (operation.listId == listId) operation.productId,
+                },
+                rejections: [
+                  for (final rejection in state.rejections)
+                    if (rejection.operation.listId == listId) rejection,
+                ],
+              );
             }
           }
         }
@@ -38,10 +52,19 @@ class ListDetailScreen extends StatelessWidget {
 }
 
 class _DetailView extends StatelessWidget {
-  const _DetailView({required this.list, required this.catalog});
+  const _DetailView({
+    required this.list,
+    required this.lists,
+    required this.catalog,
+    required this.waiting,
+    required this.rejections,
+  });
 
   final ShoppingList list;
+  final List<ShoppingList> lists;
   final Catalog catalog;
+  final Set<ProductId> waiting;
+  final List<RejectedOperation> rejections;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +75,12 @@ class _DetailView extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          RejectedOperations(
+            rejections: rejections,
+            lists: lists,
+            catalog: catalog,
+          ),
+          if (rejections.isNotEmpty) const SizedBox(height: 16),
           Row(
             children: [
               StatusChip(status: list.status),
@@ -66,7 +95,12 @@ class _DetailView extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text('Lista je prazna.'),
             ),
-          for (final item in list.items) _ItemTile(list: list, item: item),
+          for (final item in list.items)
+            _ItemTile(
+              list: list,
+              item: item,
+              waiting: waiting.contains(item.product.id),
+            ),
           if (list.items.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text('Cena korpe po prodavnicama', style: titleStyle),
@@ -123,15 +157,22 @@ class _StoreTotals extends StatelessWidget {
 }
 
 class _ItemTile extends StatelessWidget {
-  const _ItemTile({required this.list, required this.item});
+  const _ItemTile({
+    required this.list,
+    required this.item,
+    required this.waiting,
+  });
 
   final ShoppingList list;
   final ShoppingItem item;
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
     final title = Text('${item.product.name} (${item.product.packaging})');
-    final subtitle = Text('Količina: ${item.quantity}');
+    final subtitle = Text(
+      'Količina: ${item.quantity}${waiting ? ' · čeka slanje' : ''}',
+    );
 
     if (list.status == ShoppingListStatus.shopping) {
       return CheckboxListTile(

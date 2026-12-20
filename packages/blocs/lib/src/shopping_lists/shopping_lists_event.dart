@@ -15,6 +15,12 @@ final class ListsArrived extends ShoppingListsEvent {
   final ListsSnapshot snapshot;
 }
 
+final class RejectionAcknowledged extends ShoppingListsEvent {
+  const RejectionAcknowledged(this.operationKey);
+
+  final String operationKey;
+}
+
 final class ListCreated extends ShoppingListsEvent {
   const ListCreated(this.name);
 

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:api_contract/api_contract.dart';
 import 'package:api_mapping/api_mapping.dart';
 import 'package:domain/domain.dart';
@@ -199,13 +201,14 @@ final class CartMapHandlers {
     if (to == null) return badRequest('Unknown list status ${body.status}');
     return _changeList(
       request,
+      body.toJson(),
       (list, actor, store) async => changeStatus(list, to, actor.id),
     );
   }
 
   Future<Response> onAddItem(Request request) async {
     final body = NewItemDto.fromJson(await readObject(request));
-    return _changeList(request, (list, actor, store) async {
+    return _changeList(request, body.toJson(), (list, actor, store) async {
       final product = await store.product(ProductId(body.productId));
       if (product == null) return const Failure(NotFound());
       return addItem(
@@ -222,6 +225,7 @@ final class CartMapHandlers {
     final productId = ProductId(request.rawPathParameters[#productId]!);
     return _changeList(
       request,
+      body.toJson(),
       (list, actor, store) async => setBought(
         list: list,
         productId: productId,
@@ -234,19 +238,47 @@ final class CartMapHandlers {
   /// Ucita listu sa zakljucavanjem, primeni domensko pravilo i upise rezultat,
   /// sve u jednoj transakciji. Istovremeni pozivi za istu listu cekaju jedan
   /// drugog, pa sabiranje kolicina i granica od 99 vaze i kada stignu zajedno.
-  Future<Response> _changeList(Request request, _ListChange change) async {
+  /// Uz zaglavlje Idempotency-Key ista izmena se primeni samo jednom: kljuc se
+  /// upisuje u istoj transakciji, a ponovljen poziv dobija trenutno stanje liste.
+  Future<Response> _changeList(
+    Request request,
+    Map<String, Object?> body,
+    _ListChange change,
+  ) async {
     final actor = _actor(request);
     if (!AccessPolicy.canHaveLists(actor)) return problem(const NotAllowed());
+    final key = request.headers[ApiHeaders.idempotencyKey]?.firstOrNull;
+    if (key != null && (key.isEmpty || key.length > 255)) {
+      return badRequest('Idempotency-Key has 1 to 255 characters');
+    }
+    final operation = '${request.url.path} ${jsonEncode(body)}';
     final id = ShoppingListId(request.rawPathParameters[#id]!);
-    final result = await database.runTx<Result<ShoppingList>>((session) async {
+    return database.runTx<Response>((session) async {
       final store = CartMapStore(session);
       final list = await store.list(id, lock: true);
-      if (list == null) return const Failure(NotFound());
+      if (list == null) return problem(const NotFound());
+      if (!AccessPolicy.canViewList(actor, list)) {
+        return problem(const NotAMember());
+      }
+      if (key != null) {
+        final earlier = await store.operationOf(actor.id, key);
+        if (earlier == operation) return respondList(Success(list));
+        if (earlier != null) return problemResponse(idempotencyKeyReused);
+      }
       final changed = await change(list, actor, store);
-      if (changed case Success(:final value)) await store.saveList(value);
-      return changed;
+      if (changed case Success(:final value)) {
+        await store.saveList(value);
+        if (key != null) {
+          await store.saveOperation(
+            actor.id,
+            key,
+            operation,
+            now: DateTime.now().toUtc(),
+          );
+        }
+      }
+      return respondList(changed);
     });
-    return respondList(result);
   }
 
   // Adrese
