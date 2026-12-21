@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:blocs/blocs.dart';
 import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:network_status/network_status.dart';
 
 import 'dependencies.dart';
 import 'router.dart';
@@ -89,9 +92,30 @@ class _SignedInAppState extends State<_SignedInApp> {
     repository: _source.repository,
     currentUser: widget.user.id,
   )..add(const ListsRequested());
+  StreamSubscription<Network>? _networkChanges;
+  Network? _network;
+
+  @override
+  void initState() {
+    super.initState();
+    _networkChanges = widget.dependencies.network?.changes().listen(_onNetwork);
+  }
+
+  void _onNetwork(Network network) {
+    final before = _network;
+    _network = network;
+    if (before == null || before == network) return;
+    if (network == Network.online) _lists.add(const ListsRequested());
+    final message = networkMessage(network);
+    if (message == null) return;
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   void dispose() {
+    _networkChanges?.cancel();
     _router.dispose();
     _lists.close();
     _source.feed.close();

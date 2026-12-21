@@ -1,0 +1,38 @@
+name: network_status
+description: Javlja da li uredjaj ima mrezu i kada se ona promeni; Android preko ConnectivityManager-a, ostale platforme iz Darta.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.9.0
+  flutter: '>=3.38.0'
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  pigeon: 27.3.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: rs.raf.rma.network_status
+        pluginClass: NetworkStatusPlugin
+      ios:
+        dartPluginClass: UnknownNetworkStatus
+      macos:
+        dartPluginClass: UnknownNetworkStatus
+      windows:
+        dartPluginClass: UnknownNetworkStatus
+      linux:
+        dartPluginClass: UnknownNetworkStatus
+      web:
+        pluginClass: UnknownNetworkStatusWeb
+        fileName: src/unknown_network_status_web.dart

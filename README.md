@@ -52,6 +52,7 @@ Svi delovi sistema koriste isti domenski paket napisan u Dartu, u kome se nalaze
 | `packages/api_contract` | ugovor klijent-server: putanje, kodovi grešaka, JSON oblici; ne uvozi domen, Flutter ni `dart:io` |
 | `packages/api_mapping` | prevod domen ↔ ugovor u oba smera, i za greške; koriste ga klijenti i server |
 | `packages/api_client` | HTTP repozitorijumi, isti kod za oba klijenta, na VM-u i u pregledaču |
+| `plugins/network_status` | sopstveni Flutter plugin: da li telefon ima mrežu i kada se to promeni (Kotlin, Pigeon) |
 
 Projekat je monorepo sa pub workspace-om (`pubspec.yaml` u korenu).
 
@@ -114,6 +115,8 @@ Posle izmene tabela u `apps/mobile/lib/data/local/local_database.dart`, kod za b
 Provera rada bez mreže: prijaviti se i sačekati da se liste učitaju, pa `docker compose stop server`, ugasiti aplikaciju i otvoriti je ponovo. Liste i prijava su iz lokalne baze, a traka na vrhu kaže kada su podaci poslednji put osveženi.
 
 Provera reda: dok server stoji, na listi `l7` (Pekara i mlečni) označiti proizvod kao kupljen i dodati novi. Stavke pišu „čeka slanje“. Posle `docker compose start server` aplikacija ih sama pošalje (najviše oko 15 sekundi).
+
+Provera plugina: na emulatoru uključiti režim rada u avionu, pa označiti proizvod kao kupljen. Stiže poruka „Nema mreže“, a stavka piše „čeka slanje“. Kada se režim isključi, stiže poruka „Veza je ponovo uspostavljena“ i stavka se pošalje odmah.
 
 ### Demo nalozi
 
@@ -229,7 +232,7 @@ Koliko unapred: ne preuzima se ništa unapred osim onoga što kupac već ima. Os
 
 **Šta se prikazuje.** Lokalna baza čuva poslednje stanje sa servera i red odvojeno, a ekran dobija stanje sa servera na koje su primenjene izmene iz reda (`applyOperation` u domenu). Zato se tuđa izmena i neposlata izmena vide zajedno, a odbijena izmena nestane čim izađe iz reda. Odbačeno: upisivati izmenu pravo u sačuvanu listu, jer bi sledeće osvežavanje pregazilo neposlato a odbijena izmena bi morala ručno da se vraća.
 
-**Kada se šalje.** Odmah posle izmene, pri otvaranju, na „Osveži“ i na svakih 15 sekundi dok u redu nešto čeka. Promena stanja liste prvo isprazni red, da server ne bi dobio „završena“ pre poslednjeg „kupljeno“.
+**Kada se šalje.** Odmah posle izmene, pri otvaranju, na „Osveži“, čim plugin javi da se mreža vratila i na svakih 15 sekundi dok u redu nešto čeka. Promena stanja liste prvo isprazni red, da server ne bi dobio „završena“ pre poslednjeg „kupljeno“.
 
 **Ponovljeno slanje.** Ako se odgovor izgubi, aplikacija ne zna da li je izmena primenjena, pa je šalje ponovo. Svaka izmena nosi ključ u zaglavlju `Idempotency-Key`. Server ključ upisuje u istoj transakciji u kojoj menja listu; kada isti ključ stigne ponovo, izmenu ne primenjuje, nego vraća trenutno stanje liste. Bez toga bi se količina sabrala dva puta. Isti ključ za drugu izmenu daje `422 idempotency-key-reused`. Ključevi se čuvaju 7 dana. Odbačeno: ključ u posebnoj transakciji, jer bi pad servera između dve transakcije ostavio primenjenu izmenu bez ključa.
 
@@ -244,6 +247,18 @@ Koliko unapred: ne preuzima se ništa unapred osim onoga što kupac već ima. Os
 | drugi član završio listu | izmena se odbija (`list-completed`, `list-not-in-shopping`) |
 
 **Odbijena izmena.** Kupac vidi traku sa izmenom, listom i razlogom, i stanje sa servera. Traka ostaje i posle gašenja aplikacije, dok kupac ne klikne „U redu“. Odbijena izmena ne zaustavlja ostale u redu.
+
+### Plugin za stanje mreže
+
+**Zašto ova mogućnost uređaja.** Red neposlatih izmena treba da se pošalje čim kupac izađe iz prodavnice i telefon ponovo uhvati mrežu. Bez toga aplikacija bi to saznala tek sledećim pokušajem, posle najviše 15 sekundi, ili kada kupac sam klikne „Osveži“. Plugin `plugins/network_status` pita Android da li telefon ima mrežu i javlja svaku promenu.
+
+**Kako radi.** Dart i Kotlin razgovaraju preko koda koji pravi Pigeon iz `pigeons/network_api.dart`: `NetworkApi.current()` vraća trenutno stanje, a događaj `changes` šalje promene. Na Androidu `NetworkStatusPlugin` koristi `ConnectivityManager.registerDefaultNetworkCallback`, i prijavljuje se samo dok neko sluša. Mreža je dostupna samo kada Android kaže da ima internet i da je veza proverena (`NET_CAPABILITY_VALIDATED`), pa Wi-Fi u marketu koji traži prijavu ne važi kao mreža. Događaji iz Androida stižu na pozadinskoj niti, a plugin ih šalje Flutteru na glavnoj niti. Dozvola `ACCESS_NETWORK_STATE` je u manifestu plugina, pa je Android doda aplikaciji sam.
+
+**Šta aplikacija radi sa tim.** Kada se mreža vrati, aplikacija pošalje red i osveži liste, uz poruku „Veza je ponovo uspostavljena“. Kada se mreža izgubi, kupac dobije poruku da se izmene čuvaju na telefonu. Pokušaj na 15 sekundi ostaje, jer mreža može postojati i kada server nije dostupan (`docker compose stop server`). Odbačeno: ne pokušavati slanje dok plugin kaže da mreže nema, jer bi neki Wi-Fi bez provere u ustanovi zaustavio red iako je server dostupan.
+
+**Druge platforme.** Mobilna aplikacija je samo za Android. Na ostalim platformama plugin registruje Dart klasu `UnknownNetworkStatus`, koja odgovara „nepoznato“ i ne šalje promene, pa aplikacija tamo radi kao i pre.
+
+Kod iz Pigeon-a se pravi ponovo iz `plugins/network_status`: `dart run pigeon --input pigeons/network_api.dart`. Testovi: `flutter test` u istom folderu.
 
 ### Odjava i istek prijave
 
@@ -274,7 +289,7 @@ Zahtevi: 1, 3 (serverski deo).
 Zahtev: 4.
 
 - Rad bez mreže u mobilnoj aplikaciji: lokalna baza (drift), red operacija sa idempotentnim ključem, sukobi na deljenim listama, odbijanje nedozvoljenih izmena.
-- Sopstveni plugin za mogućnost uređaja, u `plugins/`.
+- Sopstveni plugin za mogućnost uređaja, u `plugins/network_status`: stanje mreže na Androidu, kada se mreža vrati red se šalje odmah.
 
 ### KT4 (januar) — planirano
 Zahtev: 6.

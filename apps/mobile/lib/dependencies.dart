@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:domain/domain.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:network_status/network_status.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:use_cases/use_cases.dart';
 
@@ -18,6 +19,7 @@ final class AppDependencies {
     required this.addresses,
     this.database,
     this.sender,
+    this.network,
     this.fake,
   });
 
@@ -44,6 +46,7 @@ final class AppDependencies {
       ),
       addresses: HttpAddressSearch(api),
       database: database,
+      network: NetworkPlatform.instance,
     );
   }
 
@@ -53,6 +56,7 @@ final class AppDependencies {
       lists: fake,
       sessions: FakeSessionRepository(demoUser),
       addresses: const FakeAddressSearch(),
+      network: NetworkPlatform.instance,
       fake: fake,
     );
   }
@@ -62,6 +66,7 @@ final class AppDependencies {
   final AddressSearch addresses;
   final LocalDatabase? database;
   final ListOperationSender? sender;
+  final NetworkStatus? network;
 
   ({ShoppingListFeed feed, ShoppingListRepository repository}) openLists(
     UserId user,

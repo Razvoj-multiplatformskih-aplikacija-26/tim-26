@@ -1,5 +1,6 @@
 import 'package:blocs/blocs.dart';
 import 'package:domain/domain.dart';
+import 'package:network_status/network_status.dart';
 import 'package:use_cases/use_cases.dart';
 
 String statusLabel(ShoppingListStatus status) {
@@ -96,6 +97,13 @@ String rejectionMessage(
   return 'Server nije prihvatio izmenu ($change)$where. $reason '
       'Prikazano je stanje sa servera.';
 }
+
+String? networkMessage(Network network) => switch (network) {
+  Network.offline =>
+    'Nema mreže. Izmene se čuvaju na telefonu i šalju kada se veza vrati.',
+  Network.online => 'Veza je ponovo uspostavljena. Šalju se izmene.',
+  Network.unknown => null,
+};
 
 String signOutWarning(int waiting) =>
     'Neposlate izmene: $waiting. Ostaju na ovom telefonu i šalju se kada se '
