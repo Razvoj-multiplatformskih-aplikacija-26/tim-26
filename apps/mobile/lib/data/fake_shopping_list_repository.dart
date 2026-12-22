@@ -6,6 +6,11 @@ import 'demo_data.dart';
 /// Lazna implementacija istog porta kao HttpShoppingListRepository.
 /// Pokrece se sa --dart-define=CARTMAP_FAKE=true; Bloc-ovi i ekrani su isti.
 class FakeShoppingListRepository implements ShoppingListRepository {
+  FakeShoppingListRepository({
+    this.latency = const Duration(milliseconds: 600),
+  });
+
+  final Duration latency;
   final List<ShoppingList> _lists = buildDemoLists();
   Catalog _catalog = buildDemoCatalog();
 
@@ -13,7 +18,7 @@ class FakeShoppingListRepository implements ShoppingListRepository {
   bool showEmpty = false;
 
   Future<void> _simulateNetwork() async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await Future<void>.delayed(latency);
     if (failNextRequest) {
       failNextRequest = false;
       throw const RepositoryException(
@@ -98,7 +103,9 @@ class FakeShoppingListRepository implements ShoppingListRepository {
     required int price,
   }) async {
     await _simulateNetwork();
-    final product = _catalog.products.where((p) => p.id == productId).firstOrNull;
+    final product = _catalog.products
+        .where((p) => p.id == productId)
+        .firstOrNull;
     final store = _catalog.stores.where((s) => s.id == storeId).firstOrNull;
     if (product == null || store == null) return const Failure(NotFound());
     final result = reportPrice(

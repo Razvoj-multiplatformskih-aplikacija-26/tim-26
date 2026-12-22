@@ -116,6 +116,8 @@ Provera rada bez mreže: prijaviti se i sačekati da se liste učitaju, pa `dock
 
 Provera reda: dok server stoji, na listi `l7` (Pekara i mlečni) označiti proizvod kao kupljen i dodati novi. Stavke pišu „čeka slanje“. Posle `docker compose start server` aplikacija ih sama pošalje (najviše oko 15 sekundi).
 
+Automatski testovi rada bez mreže (lokalna baza, red, ponovljeno slanje, sukobi, odjava, nadogradnja baze): u `apps/mobile` pokrenuti `flutter test`.
+
 Provera plugina: na emulatoru uključiti režim rada u avionu, pa označiti proizvod kao kupljen. Stiže poruka „Nema mreže“, a stavka piše „čeka slanje“. Kada se režim isključi, stiže poruka „Veza je ponovo uspostavljena“ i stavka se pošalje odmah.
 
 ### Demo nalozi
