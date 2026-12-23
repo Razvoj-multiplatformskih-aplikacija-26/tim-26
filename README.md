@@ -287,7 +287,7 @@ Zahtevi: 1, 3 (serverski deo).
 - Provera cena: kupac prijavljuje cenu, administrator je potvrđuje; cene iz spoljnog izvora iza porta.
 - Zajednički ugovor, mapiranje i HTTP klijent za oba klijenta; lažni repozitorijumi i dalje rade.
 
-### KT3 (23. 12.) — u toku
+### KT3 (23. 12.) — urađeno
 Zahtev: 4.
 
 - Rad bez mreže u mobilnoj aplikaciji: lokalna baza (drift), red operacija sa idempotentnim ključem, sukobi na deljenim listama, odbijanje nedozvoljenih izmena.
